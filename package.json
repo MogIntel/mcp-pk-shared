@@ -1,0 +1,36 @@
+{
+  "name": "@mogintel/mcp-pk-shared",
+  "version": "0.0.0",
+  "license": "MIT",
+  "engines": {
+    "node": "22.x"
+  },
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist",
+    "scripts"
+  ],
+  "publishConfig": {
+    "provenance": true,
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build",
+    "lint": "echo \"lint: Story 1.11 wires eslint 9\" && exit 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "drift-check": "tsx scripts/workflow-drift-check.ts"
+  },
+  "bin": {
+    "workflow-drift-check": "dist/scripts/workflow-drift-check.js"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.0",
+    "tsx": "4.19.2",
+    "typescript": "6.0.3",
+    "vitest": "2.1.8"
+  }
+}
