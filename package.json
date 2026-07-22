@@ -28,6 +28,9 @@
   "bin": {
     "workflow-drift-check": "dist/scripts/workflow-drift-check.js"
   },
+  "dependencies": {
+    "zod": "4.4.3"
+  },
   "devDependencies": {
     "@types/node": "22.10.0",
     "fast-check": "4.9.0",
