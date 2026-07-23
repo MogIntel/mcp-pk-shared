@@ -11,10 +11,20 @@ npm install @mogintel/mcp-pk-shared
 ## Quick start
 
 ```ts
-// Story 1.2 populates this quick-start with real re-exports (errors, tokens, types).
-// At Story 1.1 scaffold time, only the workflow-templates + drift-check are useful.
-export {};
+import { issueApprovalToken, verifyApprovalToken, idempotencyKey, TTL_CONFIG } from '@mogintel/mcp-pk-shared';
+
+const scope = { install_id: 'inst_1', tool_name: 'mcp-jazzcash.create_payment_link', caller_identity: 'agent:runtime' };
+const params = { amount: 500, currency: 'PKR', order_ref: 'ORD-1' };
+
+// ttlSeconds defaults to the canonical TTL_CONFIG (600s) — no consumer defines a local TTL const.
+const issued = issueApprovalToken({ scope, params, secret: process.env.HMAC_SECRET!, ttlSeconds: TTL_CONFIG });
+const result = verifyApprovalToken(issued.token, process.env.HMAC_SECRET!, { expectedScope: scope, params });
+// result: { valid: true, payload } | { valid: false, reason: 'TOKEN_SIGNATURE_INVALID' | 'TOKEN_EXPIRED' | ... }
+
+const key = idempotencyKey('order', 'create', params.order_ref, params); // stable, drift-sensitive
 ```
+
+See [`examples/quick-start.ts`](./examples/quick-start.ts) for the runnable version.
 
 ## Tool surface
 
@@ -26,7 +36,7 @@ Not applicable — this package holds no auth code of its own. Provider MCPs loa
 
 ## Error semantics
 
-Story 1.2 lands the canonical `PakStackError` taxonomy in `src/errors.ts`. Until then, `src/index.ts` re-exports nothing.
+Errors are **data across the MCP boundary — never thrown** (AD-10). `src/errors.ts` ships the canonical `PakStackError` taxonomy; each member (`AMOUNT_EXCEEDS_TIER`, `TOKEN_EXPIRED`, `TOKEN_SCOPE_MISMATCH`, `TOKEN_PARAMS_MISMATCH`, `RATE_LIMITED`, `UPSTREAM_ERROR`, `IDEMPOTENCY_CONFLICT`, …) carries `{ code, retryable, httpStatus }` and serialises via `.toWire()` to the snake_case wire union `{ ok: false, error: { code, message, retryable, http_status, upstream_ref? } }`. The convenience field is `httpStatus` (camel); the wire field is `http_status` (snake).
 
 ## Tier model
 

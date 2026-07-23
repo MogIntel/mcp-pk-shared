@@ -1,5 +1,6 @@
 src/tokens.ts @mogintel/security @yahya
 src/errors.ts @mogintel/security @yahya
+src/types.ts @mogintel/security @yahya
 src/auth.ts @mogintel/security @yahya
 scripts/workflow-templates/** @mogintel/security @yahya
 scripts/forbidden-calls.txt @mogintel/security @yahya

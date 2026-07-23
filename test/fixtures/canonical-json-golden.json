@@ -1,0 +1,63 @@
+{
+  "version": "1.0.0",
+  "pairs": [
+    {
+      "input": {
+        "café": 1,
+        "东京": 2,
+        "a": 3,
+        "Ωmega": 4
+      },
+      "expectedBytes": "{\"a\":3,\"café\":1,\"Ωmega\":4,\"东京\":2}"
+    },
+    {
+      "input": {
+        "b": -5,
+        "a": -0.25,
+        "c": -1000000
+      },
+      "expectedBytes": "{\"a\":-0.25,\"b\":-5,\"c\":-1000000}"
+    },
+    {
+      "input": {
+        "z": {
+          "y": {
+            "x": [
+              3,
+              2,
+              1,
+              {
+                "m": 2,
+                "l": 1
+              }
+            ]
+          }
+        },
+        "a": 1
+      },
+      "expectedBytes": "{\"a\":1,\"z\":{\"y\":{\"x\":[3,2,1,{\"l\":1,\"m\":2}]}}}"
+    },
+    {
+      "input": {
+        "big": 1e+21,
+        "small": 0.1,
+        "neg": 0,
+        "int": 100,
+        "tiny": 5e-7
+      },
+      "expectedBytes": "{\"big\":1e+21,\"int\":100,\"neg\":0,\"small\":0.1,\"tiny\":5e-7}"
+    },
+    {
+      "input": {
+        "s": "a\"b\\c\n\t",
+        "flag": true,
+        "nothing": null,
+        "nested": {
+          "q": 2,
+          "p": 1
+        }
+      },
+      "expectedBytes": "{\"flag\":true,\"nested\":{\"p\":1,\"q\":2},\"nothing\":null,\"s\":\"a\\\"b\\\\c\\n\\t\"}"
+    }
+  ]
+}
