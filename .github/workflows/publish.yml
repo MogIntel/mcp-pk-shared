@@ -16,6 +16,10 @@ jobs:
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org/'
+      - name: Install dependencies (scripts ignored — supply-chain hygiene)
+        run: npm ci
+      - name: Build dist (prepublishOnly is a lifecycle script and is skipped under ignore-scripts)
+        run: npm run build
       - name: Publish with provenance (automation token; scope 2FA enforced for human publishes via npm access set mfa=publish)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
