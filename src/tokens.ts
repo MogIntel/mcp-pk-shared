@@ -63,10 +63,26 @@ function serialize(value: unknown): string {
   }
 
   if (Array.isArray(value)) {
-    return '[' + value.map((v) => serialize(v === undefined ? null : v)).join(',') + ']';
+    // Index loop (not `.map`) so sparse-array HOLES are normalized to `null` too — `.map` skips
+    // holes, which would emit invalid JSON like `[1,,3]`. Matches `JSON.stringify` → `[1,null,3]`.
+    const items: string[] = [];
+    for (let i = 0; i < value.length; i++) {
+      items.push(serialize(value[i] === undefined ? null : value[i]));
+    }
+    return '[' + items.join(',') + ']';
   }
 
   if (t === 'object') {
+    // Fail closed on non-plain objects (Date, Map, Set, RegExp, class instances, anything with a
+    // `toJSON`): they have no own enumerable keys, so the key-walk below would collapse them to `{}`
+    // — silently colliding distinct values (a params-binding + idempotency-drift hazard) and
+    // diverging from `JSON.stringify`. Only plain objects (prototype `Object.prototype` or `null`)
+    // are canonicalizable; everything else throws, matching the bigint / non-finite policy above.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== null && proto !== Object.prototype) {
+      const name = (value as { constructor?: { name?: string } }).constructor?.name ?? 'unknown';
+      throw new Error(`canonicalJsonStringify: non-plain object (${name}) is not serializable`);
+    }
     const obj = value as Record<string, unknown>;
     const keys = Object.keys(obj).sort();
     const parts: string[] = [];
@@ -183,9 +199,15 @@ function hmac(secret: string, message: string): Buffer {
  * base64url-encoded payload string, so ANY byte flip anywhere in the token invalidates the signature.
  */
 export function issueApprovalToken(input: IssueInput, opts: IssueOpts = {}): IssuedApprovalToken {
+  if (typeof input.secret !== 'string' || input.secret.length === 0) {
+    throw new Error('issueApprovalToken: secret must be a non-empty string');
+  }
   const clock = opts.clock ?? PROD_CLOCK;
   const randomSource = opts.randomSource ?? PROD_RANDOM;
   const ttlSeconds = input.ttlSeconds ?? TTL_CONFIG;
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0) {
+    throw new Error('issueApprovalToken: ttlSeconds must be a positive integer number of seconds');
+  }
 
   const issued_at = Math.floor(clock() / 1000);
   const expires_at = issued_at + ttlSeconds;
@@ -253,9 +275,18 @@ export function verifyApprovalToken(token: string, secret: string, opts: VerifyO
     return { valid: false, reason: 'TOKEN_SIGNATURE_INVALID' };
   }
 
-  // ── expiry (±CLOCK_SKEW_SECONDS band) ───────────────────────────────────────
+  // ── expiry (±CLOCK_SKEW_SECONDS validity band — both bounds enforced) ────────
   const nowSec = Math.floor(clock() / 1000);
+  if (!Number.isFinite(payload.issued_at) || !Number.isFinite(payload.expires_at)) {
+    // Signature passed but the signed payload carries a malformed time field (a buggy/hostile
+    // co-issuer sharing the secret) — fail closed instead of letting a NaN comparison read as valid.
+    return { valid: false, reason: 'TOKEN_EXPIRED' };
+  }
   if (nowSec > payload.expires_at + CLOCK_SKEW_SECONDS) {
+    return { valid: false, reason: 'TOKEN_EXPIRED' };
+  }
+  if (nowSec < payload.issued_at - CLOCK_SKEW_SECONDS) {
+    // Future-dated / not-yet-valid token (issuer clock ahead) — below the lower skew bound.
     return { valid: false, reason: 'TOKEN_EXPIRED' };
   }
 
@@ -273,7 +304,15 @@ export function verifyApprovalToken(token: string, secret: string, opts: VerifyO
 
   // ── params ────────────────────────────────────────────────────────────────────
   if (opts.params !== undefined) {
-    const paramsHash = sha256Hex(canonicalJsonStringify(opts.params));
+    let paramsHash: string;
+    try {
+      paramsHash = sha256Hex(canonicalJsonStringify(opts.params));
+    } catch {
+      // Keep verify TOTAL (never throws): `canonicalJsonStringify` rejects un-hashable params
+      // (bigint, non-finite, non-plain objects, cyclic). Such params cannot match the signed
+      // `params_hash`, so surface a mismatch as data rather than throwing across the boundary.
+      return { valid: false, reason: 'TOKEN_PARAMS_MISMATCH' };
+    }
     if (paramsHash !== payload.params_hash) {
       return { valid: false, reason: 'TOKEN_PARAMS_MISMATCH' };
     }

@@ -35,11 +35,12 @@ export function report(status: HealthStatus, meta: Record<string, unknown> = {})
 /**
  * Base health handler shape (AD-17). No live upstream call — each MCP composes its provider-specific
  * upstream check (and the 30s result-cache) on top of this base. Reports `upstream_ok: true` because
- * the base handler has nothing to probe.
+ * the base handler has nothing to probe. Time flows through an injectable `clock` (prod default
+ * `() => Date.now()`) per the AC6 determinism discipline — no un-injected `Date.now()` at this call site.
  */
-export function ping(): PingResult {
-  const start = Date.now();
+export function ping(clock: () => number = () => Date.now()): PingResult {
+  const start = clock();
   const checked_at = new Date(start).toISOString();
-  const latency_ms = Math.max(0, Date.now() - start);
+  const latency_ms = Math.max(0, clock() - start);
   return { ok: true, data: { upstream_ok: true, checked_at, latency_ms } };
 }
